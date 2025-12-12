@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Customer Loyalty Dashboard — Purchase Count Added</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root{
+    --bg:#060607;
+    --card:#0f1113;
+    --muted:#9aa3ab;
+    --accent:#ffd54a;
+    --accent2:#7c5cff;
+    --glass: rgba(255,255,255,0.02);
+    --border: rgba(255,255,255,0.06);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:Inter,system-ui,Arial,sans-serif;
+    background: linear-gradient(180deg,#050506 0%, var(--bg) 100%);
+    color:#e6eef3;
+    -webkit-font-smoothing:antialiased;
+    line-height:1.35;
+  }
+  header{
+    padding:18px 16px;
+    text-align:center;
+    background:linear-gradient(90deg, rgba(124,92,255,0.03), rgba(255,213,74,0.03));
+    border-bottom:1px solid var(--border);
+  }
+  header h1{ margin:0; font-weight:700; font-size:18px; letter-spacing:0.6px; color:#fff; }
+  .container{max-width:1150px;margin:18px auto;padding:0 16px;display:grid;grid-template-columns:1fr;gap:14px;}
+  .top{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  .kpis{display:flex;gap:12px;flex-wrap:wrap}
+  .kpi{
+    background:var(--card);
+    border:1px solid var(--border);
+    padding:12px 14px;
+    border-radius:10px;
+    min-width:150px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+  }
+  .kpi .label{font-size:11px;color:var(--muted);margin-bottom:6px}
+  .kpi .value{font-size:16px;font-weight:700;color:#fff}
+  .card{
+    background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005));
+    border:1px solid var(--border);
+    padding:14px;
+    border-radius:12px;
+    box-shadow: 0 10px 30px rgba(2,6,23,0.6);
+  }
+  .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+  input[type="date"], input[type="text"], input[type="number"], select{
+    background:var(--glass);border:1px solid var(--border);color:#dfe9ee;padding:8px 10px;border-radius:8px;font-size:13px;
+    outline:none;min-width:140px;
+  }
+  .btn{
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    color:#041217;border:none;padding:9px 12px;border-radius:8px;font-weight:700;cursor:pointer;
+  }
+  .btn.ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+  .form-row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  table{width:100%;border-collapse:collapse;margin-top:12px;background:transparent;font-size:13px;color:#dbe7ef}
+  th,td{padding:10px;border-bottom:1px solid rgba(255,255,255,0.03);text-align:left;vertical-align:middle}
+  th{font-size:12px;color:var(--muted);font-weight:600}
+  .small{font-size:12px;color:var(--muted)}
+  .chart-area{height:300px}
+  .two-col{display:grid;grid-template-columns:1fr 420px;gap:12px}
+  .muted{color:var(--muted)}
+  .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .link{background:transparent;border:none;color:var(--accent);cursor:pointer;padding:6px 8px;border-radius:6px}
+  .pill{background:rgba(255,255,255,0.02);padding:6px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.03);font-size:12px;color:var(--muted)}
+  .flex-col{display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;gap:10px;align-items:center}
+  .center{display:flex;align-items:center;gap:8px}
+  @media(max-width:980px){ .two-col{grid-template-columns:1fr} .kpi{min-width:140px} .top{flex-direction:column;align-items:stretch} }
+</style>
+</head>
+<body>
+<header><h1>Customer Loyalty Dashboard — Purchase Count Added</h1></header>
+
+<div class="container">
+
+  <!-- TOP KPIs & Filters -->
+  <div class="top card">
+    <div class="kpis">
+      <div class="kpi">
+        <div class="label">TOTAL REVENUE</div>
+        <div class="value" id="kpiRevenue">$0.00</div>
+      </div>
+      <div class="kpi">
+        <div class="label">AVG / CUSTOMER</div>
+        <div class="value" id="kpiAvg">$0.00</div>
+      </div>
+      <div class="kpi">
+        <div class="label">TOTAL CUSTOMERS</div>
+        <div class="value" id="kpiCustomers">0</div>
+      </div>
+      <div class="kpi">
+        <div class="label">TOTAL TRANSACTIONS</div>
+        <div class="value" id="kpiTx">0</div>
+      </div>
+      <div class="kpi">
+        <div class="label">TOP CONTRIBUTOR</div>
+        <div class="value" id="kpiTop">- • $0.00</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div>
+        <label>Start Date</label>
+        <input type="date" id="filterStart">
+      </div>
+      <div>
+        <label>End Date</label>
+        <input type="date" id="filterEnd">
+      </div>
+      <div>
+        <label>Tier</label>
+        <select id="tierFilter">
+          <option value="all">All</option>
+          <option value="Platinum">Platinum</option>
+          <option value="Gold">Gold</option>
+          <option value="Silver">Silver</option>
+          <option value="Bronze">Bronze</option>
+        </select>
+      </div>
+      <div>
+        <label>Top N</label>
+        <input type="number" id="topNInput" min="1" value="5" style="width:86px">
+      </div>
+
+      <div class="row">
+        <button class="btn" id="applyFilter">Apply</button>
+        <button class="btn ghost" id="resetFilter">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add purchase form -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start">
+      <div style="flex:1 1 60%">
+        <div class="form-row">
+          <div style="flex:1">
+            <label>Customer Name</label>
+            <input type="text" id="customerName" placeholder="Full name">
+          </div>
+          <div style="width:140px">
+            <label>Phone (optional)</label>
+            <input type="text" id="customerPhone" placeholder="Mobile">
+          </div>
+          <div style="width:120px">
+            <label>Amount ($)</label>
+            <input type="number" id="purchaseAmount" placeholder="0.00" min="0" step="0.01">
+          </div>
+          <div style="width:140px">
+            <label>Date</label>
+            <input type="date" id="purchaseDate">
+          </div>
+          <div style="min-width:110px">
+            <button class="btn" id="addBtn">Add Purchase</button>
+          </div>
+        </div>
+        <div id="formStatus" class="small muted" style="margin-top:10px"></div>
+      </div>
+
+      <div class="actions" style="min-width:220px">
+        <button class="btn ghost" id="exportCsv">Export CSV (per-purchase)</button>
+        <button class="btn ghost" id="exportJson">Export JSON</button>
+        <button class="btn ghost" id="exportSummaryCsv">Export Summary CSV</button>
+        <button class="btn ghost" id="loadSample">Load Sample</button>
+        <button class="btn ghost" id="clearAll">Clear Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Search + Table -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div style="flex:1 1 60%">
+        <label>Search (name / id / phone)</label>
+        <input type="text" id="searchInput" placeholder="Search customers...">
+      </div>
+      <div style="min-width:160px">
+        <label class="small">Tip</label>
+        <div class="pill">Use View to edit purchases</div>
+      </div>
+    </div>
+
+    <table id="customersTable">
+      <thead>
+        <tr>
+          <th>Customer (ID)</th>
+          <th>Phone</th>
+          <th>Total ($)</th>
+          <th>Points</th>
+          <th>Tier</th>
+          <th>Purchase Count</th>
+          <th>Last Purchase</th>
+          <th>Purchases</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- Charts + Insights -->
+  <div class="two-col">
+    <div class="card">
+      <h3 style="margin:0 0 10px 0;font-size:15px">Monthly Revenue & Growth</h3>
+      <div class="chart-area"><canvas id="monthlyChart"></canvas></div>
+      <div id="monthNote" class="small muted" style="margin-top:8px"></div>
+      <div id="monthGrowth" class="small muted" style="margin-top:6px"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 10px 0;font-size:15px">Loyalty Distribution & Top 10</h3>
+      <div class="chart-area" style="height:170px"><canvas id="tierChart"></canvas></div>
+      <div style="height:150px;margin-top:12px"><canvas id="topChart"></canvas></div>
+      <div id="tierNote" class="small muted" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin:0 0 8px 0">Quick Insights</h3>
+    <div id="quickInsights" class="small muted"></div>
+  </div>
+
+</div>
+
+<script>
+/* ========= Dashboard JS (Purchase Count Added) ========= */
+
+// Storage key
+const STORAGE_KEY = 'customers_complete_v1_pc';
+
+// Chart instances
+let monthlyChart = null, tierChart = null, topChart = null;
+
+// Helpers
+function uid(prefix='c'){ return prefix + '_' + Date.now().toString(36) + Math.floor(Math.random()*9999).toString(36); }
+function isoDateFromInput(dateStr){ return dateStr ? new Date(dateStr + 'T00:00:00').toISOString() : new Date().toISOString(); }
+function formatDateISO(iso){ return new Date(iso).toLocaleDateString(); }
+function currency(v){ return '$' + Number(v || 0).toFixed(2); }
+function getTier(points){
+  if(points >= 500) return 'Platinum';
+  if(points >= 250) return 'Gold';
+  if(points >= 100) return 'Silver';
+  return 'Bronze';
+}
+
+// Load/Save
+function loadCustomers(){ return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
+function saveCustomers(obj){ localStorage.setItem(STORAGE_KEY, JSON.stringify(obj)); }
+
+// Add purchase (create or update customer)
+function addPurchase(name, phone, amount, dateISO){
+  const trimmed = (name || '').trim();
+  if(!trimmed) return {ok:false, msg:'Customer name required'};
+  if(isNaN(amount) || amount <= 0) return {ok:false, msg:'Enter a positive amount'};
+  const customers = loadCustomers();
+
+  // find by case-insensitive name or phone if provided
+  let foundId = Object.keys(customers).find(id => {
+    return customers[id].name.toLowerCase() === trimmed.toLowerCase() || (phone && customers[id].phone === phone);
+  });
+
+  if(!foundId){
+    foundId = uid('c');
+    customers[foundId] = { id:foundId, name:trimmed, phone: phone || '', purchases: [], total:0, points:0 };
+  } else {
+    // update phone if provided and blank
+    if(phone && !customers[foundId].phone) customers[foundId].phone = phone;
+  }
+
+  const p = { id: uid('p'), amount: Number(amount), date: dateISO || new Date().toISOString() };
+  customers[foundId].purchases.push(p);
+  customers[foundId].total = customers[foundId].purchases.reduce((s, x) => s + Number(x.amount), 0);
+  customers[foundId].points = Math.round(customers[foundId].total);
+  saveCustomers(customers);
+  return {ok:true, id:foundId};
+}
+
+// Delete customer
+function deleteCustomer(id){
+  const customers = loadCustomers();
+  if(customers[id]){ delete customers[id]; saveCustomers(customers); return true; }
+  return false;
+}
+
+// Delete purchase
+function deletePurchase(cid, pid){
+  const customers = loadCustomers();
+  if(!customers[cid]) return false;
+  customers[cid].purchases = customers[cid].purchases.filter(p => p.id !== pid);
+  customers[cid].total = customers[cid].purchases.reduce((s,p)=>s + Number(p.amount), 0);
+  customers[cid].points = Math.round(customers[cid].total);
+  saveCustomers(customers); return true;
+}
+
+// Edit purchase
+function editPurchase(cid, pid, newAmount, newDateISO){
+  const customers = loadCustomers();
+  if(!customers[cid]) return false;
+  const p = customers[cid].purchases.find(x => x.id === pid);
+  if(!p) return false;
+  p.amount = Number(newAmount);
+  p.date = newDateISO;
+  customers[cid].total = customers[cid].purchases.reduce((s,p)=>s + Number(p.amount), 0);
+  customers[cid].points = Math.round(customers[cid].total);
+  saveCustomers(customers); return true;
+}
+
+// Edit customer info (name / phone)
+function editCustomerInfo(cid, newName, newPhone){
+  const customers = loadCustomers();
+  if(!customers[cid]) return false;
+  customers[cid].name = newName || customers[cid].name;
+  customers[cid].phone = newPhone || customers[cid].phone;
+  saveCustomers(customers); return true;
+}
+
+/* ===== Aggregation & rendering logic ===== */
+function applyFilterAndRender(){
+  const fs = document.getElementById('filterStart').value;
+  const fe = document.getElementById('filterEnd').value;
+  const tierFilter = document.getElementById('tierFilter').value;
+  const topN = Math.max(1, parseInt(document.getElementById('topNInput').value || 5));
+  const filterStart = fs ? new Date(fs + 'T00:00:00') : null;
+  const filterEnd = fe ? new Date(fe + 'T23:59:59') : null;
+  const customersObj = loadCustomers();
+  const customers = Object.values(customersObj);
+
+  // KPI vars
+  let totalRevenue = 0, uniqueCustomers = 0, totalTx = 0;
+  const monthly = {}; // { "Jan 2025": amount }
+  const tierCounts = {Platinum:0, Gold:0, Silver:0, Bronze:0};
+  const topSpenders = [];
+
+  customers.forEach(c => {
+    c.purchases.sort((a,b) => new Date(a.date) - new Date(b.date));
+    const filteredPurchases = (filterStart || filterEnd) ? c.purchases.filter(p => {
+      const d = new Date(p.date);
+      if(filterStart && d < filterStart) return false;
+      if(filterEnd && d > filterEnd) return false;
+      return true;
+    }) : c.purchases.slice();
+
+    const totalFiltered = filteredPurchases.reduce((s,p) => s + Number(p.amount), 0);
+    if(filteredPurchases.length > 0) totalTx += filteredPurchases.length;
+    if(c.purchases.length > 0) uniqueCustomers++;
+
+    const cTier = getTier(totalFiltered);
+    if(tierFilter === 'all' || tierFilter === cTier){
+      totalRevenue += totalFiltered;
+      tierCounts[cTier] = (tierCounts[cTier]||0) + 1;
+      filteredPurchases.forEach(p => {
+        const m = new Date(p.date).toLocaleString('default', {month:'short', year:'numeric'});
+        monthly[m] = (monthly[m] || 0) + Number(p.amount);
+      });
+      topSpenders.push({ id: c.id, name: c.name, total: totalFiltered, count: filteredPurchases.length });
+    }
+  });
+
+  // KPIs
+  document.getElementById('kpiRevenue').textContent = currency(totalRevenue);
+  document.getElementById('kpiAvg').textContent = uniqueCustomers ? currency(totalRevenue / uniqueCustomers) : '$0.00';
+  document.getElementById('kpiCustomers').textContent = uniqueCustomers;
+  document.getElementById('kpiTx').textContent = totalTx;
+  topSpenders.sort((a,b) => b.total - a.total);
+  const topContributor = topSpenders[0] || {name:'-', total:0};
+  document.getElementById('kpiTop').textContent = `${topContributor.name} • ${currency(topContributor.total)}`;
+
+  // Table
+  renderTable(customers, filterStart, filterEnd, tierFilter);
+
+  // Charts
+  const monthKeys = Object.keys(monthly).sort((a,b) => new Date(a) - new Date(b));
+  const monthVals = monthKeys.map(m => monthly[m]);
+  renderMonthlyChart(monthKeys, monthVals);
+  renderTierChart([tierCounts.Platinum||0, tierCounts.Gold||0, tierCounts.Silver||0, tierCounts.Bronze||0]);
+  renderTopChart(topSpenders.slice(0, Math.max(10, topN)));
+
+  // Insights
+  generateInsights(monthKeys, monthVals, topSpenders, tierCounts);
+}
+
+// Render customers table (with Purchase Count column)
+function renderTable(customers, filterStart, filterEnd, tierFilter){
+  const tbody = document.querySelector('#customersTable tbody');
+  tbody.innerHTML = '';
+  const search = (document.getElementById('searchInput').value || '').toLowerCase();
+
+  customers.forEach(c => {
+    const filteredPurchases = (filterStart || filterEnd) ? c.purchases.filter(p => {
+      const d = new Date(p.date);
+      if(filterStart && d < filterStart) return false;
+      if(filterEnd && d > filterEnd) return false;
+      return true;
+    }) : c.purchases.slice();
+
+    const totalFiltered = filteredPurchases.reduce((s,p) => s + Number(p.amount), 0);
+    const points = Math.round(totalFiltered);
+    const tier = getTier(points);
+    if(tierFilter !== 'all' && tierFilter !== tier) return;
+
+    const searchStr = `${c.name} ${c.id} ${c.phone}`.toLowerCase();
+    if(search && !searchStr.includes(search)) return;
+
+    const lastPurchase = filteredPurchases.length ? formatDateISO(filteredPurchases[filteredPurchases.length - 1].date) : '-';
+    const purchaseCount = filteredPurchases.length;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><strong>${c.name}</strong><div class="small" style="color:var(--muted)">${c.id}</div></td>
+      <td>${c.phone || '-'}</td>
+      <td>${currency(totalFiltered)}</td>
+      <td>${points}</td>
+      <td>${tier}</td>
+      <td>${purchaseCount}</td>
+      <td>${lastPurchase}</td>
+      <td><button class="link" data-action="view" data-id="${c.id}">View</button></td>
+      <td>
+        <button class="link" data-action="edit" data-id="${c.id}">Edit</button>
+        <button class="link" data-action="delete" data-id="${c.id}">Delete</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  tbody.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const action = btn.dataset.action;
+      const id = btn.dataset.id;
+      if(action === 'view') openCustomerManager(id);
+      if(action === 'edit') openCustomerEditPrompt(id);
+      if(action === 'delete') {
+        if(confirm('Delete this customer and all purchases?')) {
+          deleteCustomer(id);
+          applyFilterAndRender();
+        }
+      }
+    });
+  });
+}
+
+// Manager (view/edit/delete/add purchases)
+function openCustomerManager(cid){
+  const customers = loadCustomers();
+  const c = customers[cid];
+  if(!c) return alert('Customer not found');
+
+  let menu = `Customer: ${c.name}\nID: ${c.id}\nPhone: ${c.phone || '-'}\n\nPurchases:\n`;
+  c.purchases.forEach((p, i) => {
+    menu += `${i+1}. ${currency(p.amount)} — ${formatDateISO(p.date)} (id:${p.id})\n`;
+  });
+  menu += `\nChoose:\n1 = Edit a purchase\n2 = Delete a purchase\n3 = Add a purchase\n4 = Edit customer info\nCancel = Close`;
+  const choice = prompt(menu);
+  if(!choice) return;
+  if(choice === '1'){
+    const num = prompt('Enter purchase number to edit (e.g. 1)');
+    const idx = parseInt(num) - 1;
+    if(isNaN(idx) || !c.purchases[idx]) return alert('Invalid number');
+    const p = c.purchases[idx];
+    const newAmt = prompt('New amount ($):', p.amount);
+    const newDate = prompt('New date (YYYY-MM-DD):', new Date(p.date).toISOString().slice(0,10));
+    if(newAmt && newDate){
+      editPurchase(cid, p.id, Number(newAmt), isoDateFromInput(newDate));
+      applyFilterAndRender();
+      alert('Purchase updated');
+    }
+  } else if(choice === '2'){
+    const num = prompt('Enter purchase number to delete (e.g. 1)');
+    const idx = parseInt(num) - 1;
+    if(isNaN(idx) || !c.purchases[idx]) return alert('Invalid number');
+    if(confirm('Delete this purchase?')) {
+      deletePurchase(cid, c.purchases[idx].id);
+      applyFilterAndRender();
+      alert('Deleted');
+    }
+  } else if(choice === '3'){
+    const amt = prompt('Amount ($):');
+    const date = prompt('Date (YYYY-MM-DD):', new Date().toISOString().slice(0,10));
+    if(amt && date){
+      addPurchase(c.name, c.phone, Number(amt), isoDateFromInput(date));
+      applyFilterAndRender();
+      alert('Added');
+    }
+  } else if(choice === '4'){
+    const newName = prompt('New name:', c.name);
+    const newPhone = prompt('New phone:', c.phone || '');
+    if(newName !== null){
+      editCustomerInfo(cid, newName.trim(), newPhone.trim());
+      applyFilterAndRender();
+      alert('Customer info updated');
+    }
+  }
+}
+
+// Edit customer info direct
+function openCustomerEditPrompt(cid){
+  const customers = loadCustomers();
+  const c = customers[cid];
+  if(!c) return alert('Customer not found');
+  const newName = prompt('Edit name:', c.name);
+  const newPhone = prompt('Edit phone:', c.phone || '');
+  if(newName !== null){
+    editCustomerInfo(cid, newName.trim(), newPhone.trim());
+    applyFilterAndRender();
+    alert('Customer updated');
+  }
+}
+
+/* Charts rendering (unchanged) */
+function renderMonthlyChart(labels, data){
+  const ctx = document.getElementById('monthlyChart');
+  if(monthlyChart) monthlyChart.destroy();
+  monthlyChart = new Chart(ctx, {
+    type:'line',
+    data:{ labels, datasets:[{ label:'Revenue', data, fill:true, tension:0.3, backgroundColor:'rgba(124,92,255,0.12)', borderColor:'#7c5cff' }] },
+    options:{ plugins:{legend:{display:false}}, scales:{ y:{ beginAtZero:true } } }
+  });
+
+  document.getElementById('monthNote').textContent = labels.length ? `Showing ${labels.length} months` : 'No monthly data for current filter';
+  if(labels.length >= 2){
+    const last = data[data.length-1], prev = data[data.length-2];
+    const mom = prev === 0 ? 100 : ((last - prev) / prev) * 100;
+    document.getElementById('monthGrowth').textContent = `Last month: ${currency(last)} (${mom>=0?'+':''}${mom.toFixed(1)}% vs previous)`;
+  } else {
+    document.getElementById('monthGrowth').textContent = '';
+  }
+}
+
+function renderTierChart(values){
+  const ctx = document.getElementById('tierChart');
+  if(tierChart) tierChart.destroy();
+  tierChart = new Chart(ctx, {
+    type:'doughnut',
+    data:{ labels:['Platinum','Gold','Silver','Bronze'], datasets:[{ data: values, backgroundColor:['#ffd54a','#c9a34d','#cd7f32','#6bc8ff'] }] },
+    options:{ plugins:{legend:{position:'bottom', labels:{color:'#dfe9ef'}}} }
+  });
+  document.getElementById('tierNote').textContent = 'Tier counts in current filter';
+}
+
+function renderTopChart(topData){
+  const ctx = document.getElementById('topChart');
+  if(topChart) topChart.destroy();
+  topChart = new Chart(ctx, {
+    type:'bar',
+    data:{ labels: topData.map(d=>d.name), datasets:[{ label:'Top customers', data: topData.map(d=>d.total), backgroundColor:'#ffd54a' }] },
+    options:{ plugins:{legend:{display:false}}, scales:{ y:{ beginAtZero:true } } }
+  });
+}
+
+/* Insights generation (uses purchase counts from topSpenders if present) */
+function generateInsights(monthKeys, monthVals, topSpenders, tierCounts){
+  const lines = [];
+  if(topSpenders.length){
+    const top = topSpenders[0];
+    lines.push(`Top contributor: ${top.name} (${currency(top.total)} across ${top.count} purchases)`);
+  } else {
+    lines.push('No top contributors for the current filter');
+  }
+  const maxTier = Object.entries(tierCounts).sort((a,b)=>b[1]-a[1])[0];
+  if(maxTier && maxTier[1] > 0) lines.push(`Most customers are in: ${maxTier[0]} (${maxTier[1]})`);
+  if(monthKeys.length){
+    const peakIdx = monthVals.indexOf(Math.max(...monthVals));
+    lines.push(`Peak month: ${monthKeys[peakIdx]} (${currency(monthVals[peakIdx])})`);
+  }
+  const totalRev = monthVals.reduce((s,x)=>s + Number(x), 0);
+  const avgMonth = monthVals.length ? (totalRev / monthVals.length) : 0;
+  if(avgMonth > 0) lines.push(`Average monthly revenue (filtered): ${currency(avgMonth)}`);
+  document.getElementById('quickInsights').innerHTML = lines.map(l=>`• ${l}`).join('<br>');
+}
+
+/* Export functions
+   - exportCSV: per-purchase CSV (same as before)
+   - exportSummaryCsv: exports per-customer summary including purchase count (respecting current filter)
+*/
+function exportCSV(){
+  const customers = loadCustomers();
+  const rows = [['customer_id','name','phone','purchase_id','amount','date']];
+  Object.values(customers).forEach(c=>{
+    c.purchases.forEach(p=>{
+      rows.push([c.id, `"${c.name.replace(/"/g,'""')}"`, c.phone || '', p.id, p.amount, new Date(p.date).toISOString()]);
+    });
+  });
+  const csv = rows.map(r => r.join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'}), url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'customers_export.csv'; a.click(); URL.revokeObjectURL(url);
+}
+
+function exportSummaryCsv(){
+  // Summary should reflect current filters (date and tier)
+  const fs = document.getElementById('filterStart').value;
+  const fe = document.getElementById('filterEnd').value;
+  const tierFilter = document.getElementById('tierFilter').value;
+  const filterStart = fs ? new Date(fs + 'T00:00:00') : null;
+  const filterEnd = fe ? new Date(fe + 'T23:59:59') : null;
+
+  const customers = Object.values(loadCustomers());
+  const rows = [['customer_id','name','phone','purchase_count','total_amount','points','tier','last_purchase']];
+  customers.forEach(c=>{
+    const filtered = (filterStart || filterEnd) ? c.purchases.filter(p=>{
+      const d = new Date(p.date);
+      if(filterStart && d < filterStart) return false;
+      if(filterEnd && d > filterEnd) return false;
+      return true;
+    }) : c.purchases.slice();
+
+    const total = filtered.reduce((s,p)=>s + Number(p.amount), 0);
+    const count = filtered.length;
+    const tier = getTier(Math.round(total));
+    if(tierFilter !== 'all' && tierFilter !== tier) return;
+    const last = count ? new Date(filtered[filtered.length-1].date).toISOString() : '';
+    rows.push([c.id, `"${c.name.replace(/"/g,'""')}"`, c.phone || '', count, total.toFixed(2), Math.round(total), tier, last]);
+  });
+
+  const csv = rows.map(r => r.join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'}), url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'customers_summary.csv'; a.click(); URL.revokeObjectURL(url);
+}
+
+function exportJSON(){
+  const customers = loadCustomers();
+  const blob = new Blob([JSON.stringify(customers, null, 2)], {type:'application/json'}), url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'customers_export.json'; a.click(); URL.revokeObjectURL(url);
+}
+
+/* Clear and Sample data */
+function clearAll(){
+  if(confirm('Clear all data permanently?')){ localStorage.removeItem(STORAGE_KEY); applyFilterAndRender(); }
+}
+
+function loadSample(){
+  const sample = {};
+  function c(name, phone, arr){
+    const id = uid('c');
+    sample[id] = { id, name, phone: phone || '', purchases: [], total:0, points:0 };
+    arr.forEach(it => sample[id].purchases.push({ id: uid('p'), amount: it.amount, date: isoDateFromInput(it.date) }));
+    sample[id].total = sample[id].purchases.reduce((s,p)=>s + Number(p.amount), 0);
+    sample[id].points = Math.round(sample[id].total);
+  }
+  c('Alice Kumar', '9876543210', [{amount:320, date:'2025-01-04'}, {amount:120, date:'2025-03-10'}]);
+  c('Bob Singh', '9123456780', [{amount:50, date:'2025-02-12'}, {amount:60, date:'2025-02-25'}, {amount:180, date:'2025-03-05'}]);
+  c('Charlie Lee', '', [{amount:600, date:'2025-02-18'}]);
+  c('Deepa Roy', '', [{amount:40, date:'2025-01-20'}]);
+  c('Ethan Paul', '', [{amount:250, date:'2025-03-02'}, {amount:10, date:'2025-03-07'}]);
+  saveCustomers(sample);
+  applyFilterAndRender();
+}
+
+/* Form add button */
+document.getElementById('addBtn').addEventListener('click', () => {
+  const name = document.getElementById('customerName').value;
+  const phone = document.getElementById('customerPhone').value;
+  const amount = parseFloat(document.getElementById('purchaseAmount').value);
+  const date = document.getElementById('purchaseDate').value;
+  const res = addPurchase(name, phone, amount, isoDateFromInput(date));
+  const status = document.getElementById('formStatus');
+  if(!res.ok){ status.textContent = 'Error: ' + res.msg; status.style.color = '#ff6b6b'; return; }
+  status.textContent = `Added/Updated: ${name}`; status.style.color = '#9fe9c5';
+  document.getElementById('customerName').value = '';
+  document.getElementById('customerPhone').value = '';
+  document.getElementById('purchaseAmount').value = '';
+  document.getElementById('purchaseDate').value = '';
+  applyFilterAndRender();
+});
+
+/* Filter & controls */
+document.getElementById('applyFilter').addEventListener('click', applyFilterAndRender);
+document.getElementById('resetFilter').addEventListener('click', () => {
+  document.getElementById('filterStart').value = '';
+  document.getElementById('filterEnd').value = '';
+  document.getElementById('tierFilter').value = 'all';
+  document.getElementById('topNInput').value = 5;
+  applyFilterAndRender();
+});
+document.getElementById('searchInput').addEventListener('input', applyFilterAndRender);
+document.getElementById('tierFilter').addEventListener('change', applyFilterAndRender);
+document.getElementById('topNInput').addEventListener('change', applyFilterAndRender);
+document.getElementById('exportCsv').addEventListener('click', exportCSV);
+document.getElementById('exportSummaryCsv').addEventListener('click', exportSummaryCsv);
+document.getElementById('exportJson').addEventListener('click', exportJSON);
+document.getElementById('loadSample').addEventListener('click', () => { if(confirm('Load sample demo data? This will overwrite existing data.')) loadSample(); });
+document.getElementById('clearAll').addEventListener('click', () => { if(confirm('Clear all data permanently?')){ localStorage.removeItem(STORAGE_KEY); applyFilterAndRender(); } });
+
+// Initialize
+window.addEventListener('load', () => {
+  if(!localStorage.getItem(STORAGE_KEY)) localStorage.setItem(STORAGE_KEY, JSON.stringify({}));
+  applyFilterAndRender();
+});
+</script>
+</body>
+</html>
